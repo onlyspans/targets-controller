@@ -19,7 +19,7 @@ public sealed class TargetsGrpcService(
     {
         var ct = context.CancellationToken;
 
-        // First message must be DeploymentMetadata
+        
         if (!await requestStream.MoveNext(ct) ||
             requestStream.Current.PayloadCase != DeploymentInput.PayloadOneofCase.Metadata)
         {
@@ -50,10 +50,10 @@ public sealed class TargetsGrpcService(
             return;
         }
 
-        // Create channel to receive results from agent
+        
         var resultReader = registry.CreateDeploymentChannel(metadata.DeploymentId);
 
-        // Route snapshot chunks from Worker → agent as they arrive
+        
         await foreach (var input in requestStream.ReadAllAsync(ct))
         {
             if (input.PayloadCase != DeploymentInput.PayloadOneofCase.SnapshotChunk)
@@ -75,7 +75,7 @@ public sealed class TargetsGrpcService(
             "Snapshot transfer complete for deployment={DeploymentId}, sending DeployCommand",
             metadata.DeploymentId);
 
-        // All chunks forwarded — send deploy command to agent
+        
         await agentStream.WriteAsync(new AgentMessage
         {
             Deploy = new AgentCommand
@@ -85,7 +85,7 @@ public sealed class TargetsGrpcService(
             }
         }, ct);
 
-        // Forward execution results from agent back to Worker
+        
         try
         {
             await foreach (var result in resultReader.ReadAllAsync(ct))

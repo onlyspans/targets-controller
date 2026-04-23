@@ -166,20 +166,20 @@ public sealed class AgentsGrpcServiceTests
         using var cts = new CancellationTokenSource();
         var responseStream = new FakeServerStreamWriter<ControllerMessage>();
 
-        // Use NSubstitute: first MoveNext returns Registration, second blocks until CT is cancelled
+        
         var requestStream = Substitute.For<IAsyncStreamReader<AgentMessage>>();
         var tcs = new TaskCompletionSource<bool>();
         cts.Token.Register(() => tcs.TrySetCanceled(cts.Token));
         requestStream.MoveNext(Arg.Any<CancellationToken>())
             .Returns(
-                Task.FromResult(true), // Registration consumed
-                tcs.Task);             // blocks until cancelled
+                Task.FromResult(true), 
+                tcs.Task);             
         requestStream.Current.Returns(Registration("t1"));
 
-        // Start service — it will process Registration then suspend waiting for next message
+        
         var serviceTask = _sut.Connect(requestStream, responseStream, MakeContext(cts.Token));
 
-        // Cancel while service is blocked — OperationCanceledException is caught, finally runs
+        
         await cts.CancelAsync();
         await serviceTask;
 

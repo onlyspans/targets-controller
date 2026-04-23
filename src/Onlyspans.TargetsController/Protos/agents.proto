@@ -5,14 +5,13 @@ package agents;
 option csharp_namespace = "Agents.Communication";
 
 service AgentService {
-  // Agent establishes BiDi stream on startup and holds it for its lifetime.
-  // First message must be AgentRegistration.
-  // TC sends SnapshotChunk messages followed by a DeployCommand to trigger execution.
-  // Agent responds with ExecutionLog and ExecutionCompleted messages.
+  
+  
+  
+  
   rpc Connect(stream AgentMessage) returns (stream ControllerMessage);
 }
 
-// Messages flowing from Agent → TC
 message AgentMessage {
   oneof payload {
     AgentRegistration registration = 1;
@@ -21,18 +20,17 @@ message AgentMessage {
   }
 }
 
-// Messages flowing from TC → Agent
 message ControllerMessage {
   oneof payload {
-    SnapshotChunk snapshot_chunk = 1;  // pushed before DeployCommand
-    DeployCommand deploy = 2;          // sent after final chunk (is_last=true)
+    SnapshotChunk snapshot_chunk = 1;  
+    DeployCommand deploy = 2;          
     Ping ping = 3;
   }
 }
 
 message AgentRegistration {
   string target_id = 1;
-  string agent_type = 2; // "vm" or "kubernetes"
+  string agent_type = 2; 
   string version = 3;
 }
 
@@ -45,7 +43,7 @@ message SnapshotChunk {
 message DeployCommand {
   string deployment_id = 1;
   map<string, string> environment_variables = 2;
-  // no path or URL — snapshot already pushed via SnapshotChunk messages
+  
 }
 
 message ExecutionLog {

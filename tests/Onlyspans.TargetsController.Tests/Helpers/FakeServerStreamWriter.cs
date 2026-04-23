@@ -2,9 +2,6 @@ using Grpc.Core;
 
 namespace Onlyspans.TargetsController.Tests.Helpers;
 
-/// <summary>
-/// Fake IServerStreamWriter that captures written messages into a list for assertion.
-/// </summary>
 public sealed class FakeServerStreamWriter<T> : IServerStreamWriter<T>
 {
     private readonly List<T> _messages = [];

@@ -169,13 +169,13 @@ public sealed class TargetsGrpcServiceTests
     {
         using var cts = new CancellationTokenSource();
         var agentStream = Substitute.For<IServerStreamWriter<ControllerMessage>>();
-        // Channel is not completed — service will suspend waiting for results
+        
         var channel = Channel.CreateUnbounded<ExecutionResult>();
 
         _registry.GetAgentStream("t1").Returns(agentStream);
         _registry.CreateDeploymentChannel("d1").Returns(channel.Reader);
 
-        // Use NSubstitute stream: metadata returns true, then MoveNext returns false (no chunks)
+        
         var requestStream = Substitute.For<IAsyncStreamReader<DeploymentInput>>();
         requestStream.MoveNext(Arg.Any<CancellationToken>())
             .Returns(Task.FromResult(true), Task.FromResult(false));
@@ -184,10 +184,10 @@ public sealed class TargetsGrpcServiceTests
 
         var responseStream = new FakeServerStreamWriter<ExecutionResult>();
 
-        // Start the service — it will process metadata synchronously and suspend at result channel
+        
         var serviceTask = _sut.ExecuteOnTarget(requestStream, responseStream, MakeContext(cts.Token));
 
-        // Cancel while service is blocked on result channel ReadAllAsync
+        
         await cts.CancelAsync();
         await serviceTask;
 

@@ -10,10 +10,10 @@ namespace Onlyspans.TargetsController.Registry;
 public sealed class TargetConnectionRegistry(ILogger<TargetConnectionRegistry> logger)
     : ITargetConnectionRegistry
 {
-    // target_id → agent's command stream (TC → Agent direction)
+    
     private readonly ConcurrentDictionary<string, IServerStreamWriter<ControllerMessage>> _agents = new();
 
-    // deployment_id → channel bridging agent logs to waiting Worker stream
+    
     private readonly ConcurrentDictionary<string, Channel<ExecutionResult>> _deployments = new();
 
     public void RegisterAgent(string targetId, IServerStreamWriter<ControllerMessage> commandStream)
