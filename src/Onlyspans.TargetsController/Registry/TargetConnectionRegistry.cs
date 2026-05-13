@@ -10,15 +10,13 @@ namespace Onlyspans.TargetsController.Registry;
 public sealed class TargetConnectionRegistry(ILogger<TargetConnectionRegistry> logger)
     : ITargetConnectionRegistry
 {
-    
-    private readonly ConcurrentDictionary<string, IServerStreamWriter<ControllerMessage>> _agents = new();
+    private readonly ConcurrentDictionary<string, SerializedAgentWriter> _agents = new();
 
-    
-    private readonly ConcurrentDictionary<string, Channel<ExecutionResult>> _deployments = new();
+    private readonly ConcurrentDictionary<string, Channel<ExecutionResult>> _executions = new();
 
     public void RegisterAgent(string targetId, IServerStreamWriter<ControllerMessage> commandStream)
     {
-        _agents[targetId] = commandStream;
+        _agents[targetId] = new SerializedAgentWriter(commandStream);
         logger.LogInformation("Agent registered for target {TargetId}", targetId);
     }
 
@@ -28,25 +26,52 @@ public sealed class TargetConnectionRegistry(ILogger<TargetConnectionRegistry> l
         logger.LogInformation("Agent unregistered for target {TargetId}", targetId);
     }
 
-    public IServerStreamWriter<ControllerMessage>? GetAgentStream(string targetId)
-        => _agents.TryGetValue(targetId, out var stream) ? stream : null;
+    public bool IsAgentConnected(string targetId) => _agents.ContainsKey(targetId);
 
-    public ChannelReader<ExecutionResult> CreateDeploymentChannel(string deploymentId)
+    public async Task WriteToAgentAsync(string targetId, ControllerMessage message, CancellationToken ct)
+    {
+        if (!_agents.TryGetValue(targetId, out var writer))
+        {
+            throw new InvalidOperationException($"No agent connected for target '{targetId}'");
+        }
+
+        await writer.WriteAsync(message, ct);
+    }
+
+    public ChannelReader<ExecutionResult> CreateExecutionChannel(string executionId)
     {
         var channel = Channel.CreateUnbounded<ExecutionResult>();
-        _deployments[deploymentId] = channel;
+        _executions[executionId] = channel;
         return channel.Reader;
     }
 
-    public void PublishResult(string deploymentId, ExecutionResult result)
+    public void PublishResult(string executionId, ExecutionResult result)
     {
-        if (_deployments.TryGetValue(deploymentId, out var channel))
+        if (_executions.TryGetValue(executionId, out var channel))
             channel.Writer.TryWrite(result);
     }
 
-    public void CompleteDeployment(string deploymentId)
+    public void CompleteExecution(string executionId)
     {
-        if (_deployments.TryRemove(deploymentId, out var channel))
+        if (_executions.TryRemove(executionId, out var channel))
             channel.Writer.Complete();
+    }
+
+    private sealed class SerializedAgentWriter(IServerStreamWriter<ControllerMessage> stream)
+    {
+        private readonly SemaphoreSlim _gate = new(1, 1);
+
+        public async Task WriteAsync(ControllerMessage message, CancellationToken ct)
+        {
+            await _gate.WaitAsync(ct);
+            try
+            {
+                await stream.WriteAsync(message, ct);
+            }
+            finally
+            {
+                _gate.Release();
+            }
+        }
     }
 }

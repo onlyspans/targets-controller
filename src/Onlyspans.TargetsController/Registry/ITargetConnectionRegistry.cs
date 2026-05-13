@@ -7,22 +7,17 @@ namespace Onlyspans.TargetsController.Registry;
 
 public interface ITargetConnectionRegistry
 {
-    
     void RegisterAgent(string targetId, IServerStreamWriter<ControllerMessage> commandStream);
 
-    
     void UnregisterAgent(string targetId);
 
-    
-    
-    IServerStreamWriter<ControllerMessage>? GetAgentStream(string targetId);
+    bool IsAgentConnected(string targetId);
 
-    
-    ChannelReader<ExecutionResult> CreateDeploymentChannel(string deploymentId);
+    Task WriteToAgentAsync(string targetId, ControllerMessage message, CancellationToken ct);
 
-    
-    void PublishResult(string deploymentId, ExecutionResult result);
+    ChannelReader<ExecutionResult> CreateExecutionChannel(string executionId);
 
-    
-    void CompleteDeployment(string deploymentId);
+    void PublishResult(string executionId, ExecutionResult result);
+
+    void CompleteExecution(string executionId);
 }

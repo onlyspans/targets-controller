@@ -30,12 +30,12 @@ public sealed class AgentsGrpcServiceTests
     private static AgentMessage Registration(string targetId) =>
         new() { Registration = new AgentRegistration { TargetId = targetId } };
 
-    private static AgentMessage Log(string deploymentId, string message, long timestamp = 0, Agents.Communication.LogLevel level = Agents.Communication.LogLevel.Unspecified) =>
-        new() { Log = new ExecutionLog { DeploymentId = deploymentId, Message = message, Timestamp = timestamp, Level = level } };
+    private static AgentMessage Log(string deploymentId, string message, string executionId = "exec-1", long timestamp = 0, Agents.Communication.LogLevel level = Agents.Communication.LogLevel.Unspecified) =>
+        new() { Log = new ExecutionLog { ExecutionId = executionId, DeploymentId = deploymentId, Message = message, Timestamp = timestamp, Level = level } };
 
-    private static AgentMessage Completed(string deploymentId, bool success, string? error = null)
+    private static AgentMessage Completed(string deploymentId, bool success, string executionId = "exec-1", string? error = null)
     {
-        var msg = new ExecutionCompleted { DeploymentId = deploymentId, Success = success };
+        var msg = new ExecutionCompleted { ExecutionId = executionId, DeploymentId = deploymentId, Success = success };
         if (error is not null) msg.ErrorMessage = error;
         return new AgentMessage { Completed = msg };
     }
@@ -73,8 +73,11 @@ public sealed class AgentsGrpcServiceTests
 
         await _sut.Connect(requestStream, responseStream, MakeContext());
 
-        _registry.Received(1).PublishResult("d1", Arg.Is<ExecutionResult>(r =>
-            r.Type == ResultType.Log && r.Message == "hello"));
+        _registry.Received(1).PublishResult("exec-1", Arg.Is<ExecutionResult>(r =>
+            r.ExecutionId == "exec-1" &&
+            r.DeploymentId == "d1" &&
+            r.Type == ResultType.Log &&
+            r.Message == "hello"));
     }
 
     [Fact]
@@ -88,22 +91,22 @@ public sealed class AgentsGrpcServiceTests
 
         await _sut.Connect(requestStream, responseStream, MakeContext());
 
-        _registry.Received(1).PublishResult("d1", Arg.Is<ExecutionResult>(r => r.Timestamp == 12345L));
+        _registry.Received(1).PublishResult("exec-1", Arg.Is<ExecutionResult>(r => r.Timestamp == 12345L));
     }
 
     [Fact]
-    public async Task Connect_LogMessage_PreservesLogLevel()
+    public async Task Connect_LogMessage_PreservesAgentLogLevel()
     {
         var responseStream = new FakeServerStreamWriter<ControllerMessage>();
         var requestStream = new FakeAsyncStreamReader<AgentMessage>([
             Registration("t1"),
-            Log("d1", "msg", level: Agents.Communication.LogLevel.Warning),
+            Log("d1", "msg", level: Agents.Communication.LogLevel.Error),
         ]);
 
         await _sut.Connect(requestStream, responseStream, MakeContext());
 
-        _registry.Received(1).PublishResult("d1", Arg.Is<ExecutionResult>(r =>
-            r.LogLevel == Targets.Communication.LogLevel.Warning));
+        _registry.Received(1).PublishResult("exec-1", Arg.Is<ExecutionResult>(r =>
+            r.HasLogLevel && r.LogLevel == Targets.Communication.LogLevel.Error));
     }
 
     [Fact]
@@ -130,8 +133,8 @@ public sealed class AgentsGrpcServiceTests
 
         await _sut.Connect(requestStream, responseStream, MakeContext());
 
-        _registry.Received(1).PublishResult("d1", Arg.Is<ExecutionResult>(r => r.Type == ResultType.Success));
-        _registry.Received(1).CompleteDeployment("d1");
+        _registry.Received(1).PublishResult("exec-1", Arg.Is<ExecutionResult>(r => r.Type == ResultType.Success));
+        _registry.Received(1).CompleteExecution("exec-1");
     }
 
     [Fact]
@@ -145,7 +148,7 @@ public sealed class AgentsGrpcServiceTests
 
         await _sut.Connect(requestStream, responseStream, MakeContext());
 
-        _registry.Received(1).PublishResult("d1", Arg.Is<ExecutionResult>(r =>
+        _registry.Received(1).PublishResult("exec-1", Arg.Is<ExecutionResult>(r =>
             r.Type == ResultType.Error && r.Message == "boom"));
     }
 
