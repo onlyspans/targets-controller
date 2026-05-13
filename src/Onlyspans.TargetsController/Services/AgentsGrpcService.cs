@@ -2,6 +2,8 @@ using Grpc.Core;
 using Agents.Communication;
 using Onlyspans.TargetsController.Registry;
 using Targets.Communication;
+using AgentLogLevel = Agents.Communication.LogLevel;
+using TargetLogLevel = Targets.Communication.LogLevel;
 
 namespace Onlyspans.TargetsController.Services;
 
@@ -37,29 +39,37 @@ public sealed class AgentsGrpcService(
                     case AgentMessage.PayloadOneofCase.Log:
                         if (targetId is null) break;
                         var log = message.Log;
+                        var logExecutionId = string.IsNullOrWhiteSpace(log.ExecutionId)
+                            ? log.DeploymentId
+                            : log.ExecutionId;
                         logger.LogDebug(
-                            "[{TargetId}] [{DeploymentId}] {Message}",
-                            targetId, log.DeploymentId, log.Message);
+                            "[{TargetId}] [{ExecutionId}] {Message}",
+                            targetId, logExecutionId, log.Message);
 
-                        registry.PublishResult(log.DeploymentId, new ExecutionResult
+                        registry.PublishResult(logExecutionId, new ExecutionResult
                         {
+                            ExecutionId = logExecutionId,
                             DeploymentId = log.DeploymentId,
                             Timestamp = log.Timestamp,
                             Type = ResultType.Log,
                             Message = log.Message,
-                            LogLevel = (Targets.Communication.LogLevel)log.Level
+                            LogLevel = MapLogLevel(log.Level)
                         });
                         break;
 
                     case AgentMessage.PayloadOneofCase.Completed:
                         if (targetId is null) break;
                         var completed = message.Completed;
+                        var completedExecutionId = string.IsNullOrWhiteSpace(completed.ExecutionId)
+                            ? completed.DeploymentId
+                            : completed.ExecutionId;
                         logger.LogInformation(
-                            "Agent reported completion: target={TargetId} deployment={DeploymentId} success={Success}",
-                            targetId, completed.DeploymentId, completed.Success);
+                            "Agent reported completion: target={TargetId} execution={ExecutionId} deployment={DeploymentId} success={Success}",
+                            targetId, completedExecutionId, completed.DeploymentId, completed.Success);
 
-                        registry.PublishResult(completed.DeploymentId, new ExecutionResult
+                        registry.PublishResult(completedExecutionId, new ExecutionResult
                         {
+                            ExecutionId = completedExecutionId,
                             DeploymentId = completed.DeploymentId,
                             Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),
                             Type = completed.Success ? ResultType.Success : ResultType.Error,
@@ -67,7 +77,7 @@ public sealed class AgentsGrpcService(
                                 ? completed.ErrorMessage
                                 : "Deployment completed successfully"
                         });
-                        registry.CompleteDeployment(completed.DeploymentId);
+                        registry.CompleteExecution(completedExecutionId);
                         break;
                 }
             }
@@ -86,4 +96,13 @@ public sealed class AgentsGrpcService(
                 registry.UnregisterAgent(targetId);
         }
     }
+
+    private static TargetLogLevel MapLogLevel(AgentLogLevel level) => level switch
+    {
+        AgentLogLevel.Debug => TargetLogLevel.Debug,
+        AgentLogLevel.Info => TargetLogLevel.Info,
+        AgentLogLevel.Warning => TargetLogLevel.Warning,
+        AgentLogLevel.Error => TargetLogLevel.Error,
+        _ => TargetLogLevel.Unspecified
+    };
 }

@@ -6,8 +6,13 @@ services:
       dockerfile: src/Onlyspans.TargetsController/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Development
+      Kestrel__Endpoints__Http__Url: "http://+:8081"
+      Kestrel__Endpoints__Http__Protocols: "Http1"
+      Kestrel__Endpoints__Grpc__Url: "http://+:8080"
+      Kestrel__Endpoints__Grpc__Protocols: "Http2"
     ports:
       - "5001:8080"
+      - "5002:8081"
     networks:
       - developer-platform
     profiles:

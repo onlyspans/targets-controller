@@ -38,12 +38,34 @@ message SnapshotChunk {
   string deployment_id = 1;
   bytes data = 2;
   bool is_last = 3;
+  string execution_id = 4;
 }
 
 message DeployCommand {
-  string deployment_id = 1;
-  map<string, string> environment_variables = 2;
-  
+  string execution_id = 1;
+  string deployment_id = 2;
+  string step_id = 3;
+  string step_name = 4;
+  StepCommand command = 5;
+  map<string, string> environment_variables = 6;
+}
+
+message StepCommand {
+  CommandType type = 1;
+  int32 timeout_seconds = 2;
+  string working_directory = 3;
+
+  oneof source {
+    string inline_script = 10;
+    string script_path = 11;
+  }
+}
+
+enum CommandType {
+  COMMAND_TYPE_UNSPECIFIED = 0;
+  COMMAND_TYPE_SHELL = 1;
+  COMMAND_TYPE_KUBERNETES = 2;
+  COMMAND_TYPE_HELM = 3;
 }
 
 message ExecutionLog {
@@ -51,6 +73,7 @@ message ExecutionLog {
   int64 timestamp = 2;
   LogLevel level = 3;
   string message = 4;
+  string execution_id = 5;
 }
 
 enum LogLevel {
@@ -65,6 +88,7 @@ message ExecutionCompleted {
   string deployment_id = 1;
   bool success = 2;
   optional string error_message = 3;
+  string execution_id = 4;
 }
 
 message Ping {}
